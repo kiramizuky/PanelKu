@@ -30,6 +30,10 @@ const upload = multer({
 });
 
 const router = Router();
+
+// No JWT middleware — token is HMAC-signed, short-lived (60s), and self-authenticating
+router.get('/download-token/:token', fileManagerController.downloadByToken.bind(fileManagerController));
+
 router.use(authenticate);
 
 // Read operations
@@ -38,8 +42,6 @@ router.get('/info', rbac(RESOURCES.FILEMANAGER, ACTIONS.READ), fileManagerContro
 router.get('/read', rbac(RESOURCES.FILEMANAGER, ACTIONS.READ), fileManagerController.readFile.bind(fileManagerController));
 router.get('/download', rbac(RESOURCES.FILEMANAGER, ACTIONS.READ), fileManagerController.download.bind(fileManagerController));
 router.post('/generate-download-token', downloadTokenLimiter, rbac(RESOURCES.FILEMANAGER, ACTIONS.READ), fileManagerController.generateDownloadToken.bind(fileManagerController));
-// No JWT middleware — token is HMAC-signed, short-lived (60s), and self-authenticating
-router.get('/download-token/:token', fileManagerController.downloadByToken.bind(fileManagerController));
 router.get('/search', rbac(RESOURCES.FILEMANAGER, ACTIONS.READ), fileManagerController.search.bind(fileManagerController));
 
 // Write operations
