@@ -50,8 +50,9 @@ class SSOController {
       const result = await ssoService.getAuthorizeUrl(provider);
       return res.redirect(result.url);
     } catch (error) {
-      // Redirect to login page with error
-      const redirectUrl = `${req.protocol}://${req.get('host')}/?error=${encodeURIComponent(error.message)}`;
+      // Redirect to login page with error (use configured appUrl to prevent Host Header Injection)
+      const baseUrl = appConfig.appUrl.replace(/\/+$/, '');
+      const redirectUrl = `${baseUrl}/?error=${encodeURIComponent(error.message)}`;
       return res.redirect(redirectUrl);
     }
   }
@@ -85,11 +86,13 @@ class SSOController {
 
       // Redirect to dashboard with access token in URL fragment (not query param)
       // Fragments are never sent to the server, so tokens aren't logged
-      const redirectUrl = `${req.protocol}://${req.get('host')}/dashboard#token=${loginResult.accessToken}`;
+      const baseUrl = appConfig.appUrl.replace(/\/+$/, '');
+      const redirectUrl = `${baseUrl}/dashboard#token=${loginResult.accessToken}`;
       return res.redirect(redirectUrl);
     } catch (error) {
       // Redirect to login with error
-      const redirectUrl = `${req.protocol}://${req.get('host')}/?error=${encodeURIComponent(error.message)}`;
+      const baseUrl = appConfig.appUrl.replace(/\/+$/, '');
+      const redirectUrl = `${baseUrl}/?error=${encodeURIComponent(error.message)}`;
       return res.redirect(redirectUrl);
     }
   }

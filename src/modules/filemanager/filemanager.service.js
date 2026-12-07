@@ -1,6 +1,6 @@
 import { readdir, stat, rename, rm, mkdir, copyFile, writeFile, readFile } from 'fs/promises';
-import { createReadStream, createWriteStream } from 'fs';
-import { join, resolve, resolve as resolveUnzip, basename, dirname, sep } from 'path';
+import { createReadStream, createWriteStream, existsSync, realpathSync } from 'fs';
+import { join, resolve, resolve as resolveUnzip, basename, dirname, sep, parse } from 'path';
 import { execFile } from 'child_process';
 import archiver from 'archiver';
 import unzipper from 'unzipper';
@@ -64,6 +64,23 @@ class FileManagerService {
     if (!safe.startsWith(resolvedBase + (resolvedBase.endsWith('/') || resolvedBase.endsWith('\\') ? '' : sep))
         && safe !== resolvedBase) {
       throw Object.assign(new Error('Path traversal detected'), { statusCode: 403 });
+    }
+
+    // [SEC] Symlink traversal check when FM_BASE_DIR restricts to a subdirectory
+    if (resolvedBase !== parse(resolvedBase).root && existsSync(resolvedBase)) {
+      const realBase = realpathSync(resolvedBase);
+      let checkPath = safe;
+      while (!existsSync(checkPath)) {
+        const parent = dirname(checkPath);
+        if (parent === checkPath) break;
+        checkPath = parent;
+      }
+      if (existsSync(checkPath)) {
+        const realTarget = realpathSync(checkPath);
+        if (!realTarget.startsWith(realBase + (realBase.endsWith(sep) ? '' : sep)) && realTarget !== realBase) {
+          throw Object.assign(new Error('Symlink path traversal detected'), { statusCode: 403 });
+        }
+      }
     }
     return safe;
   }

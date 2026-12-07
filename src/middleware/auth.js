@@ -62,6 +62,14 @@ export const authenticate = async (req, res, next) => {
       return unauthorized(res, 'User not found or inactive');
     }
 
+    // [SEC] Invalidate JWTs issued before the user's last password change
+    if (user.passwordChangedAt && decoded.iat) {
+      const changedAtMs = new Date(user.passwordChangedAt).getTime();
+      if (!Number.isNaN(changedAtMs) && decoded.iat * 1000 < changedAtMs - 1000) {
+        return unauthorized(res, 'Token invalidated due to password change');
+      }
+    }
+
     req.user = user;
     req.tokenPayload = decoded;
 

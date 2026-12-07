@@ -4,6 +4,8 @@ import ssoController from './sso.controller.js';
 import ldapController from './ldap.controller.js';
 import passkeyController from './passkey.controller.js';
 import { authenticate } from '../../middleware/auth.js';
+import { rbac } from '../../middleware/rbac.js';
+import { RESOURCES, ACTIONS } from '../../config/constants.js';
 import { authLimiter, twoFactorLimiter } from '../../middleware/rateLimiter.js';
 
 const router = Router();
@@ -18,10 +20,13 @@ router.post('/refresh', authController.refresh.bind(authController));
 router.get('/passkey/auth-options', authLimiter, passkeyController.getAuthenticationOptions.bind(passkeyController));
 router.post('/passkey/auth-verify', authLimiter, passkeyController.verifyAuthentication.bind(passkeyController));
 
-// ── Public SSO & LDAP status endpoints ──
+// ── Public SSO & LDAP status / login endpoints ──
 // Safe: only returns enabled/disabled status (no secrets)
 router.get('/sso/config', ssoController.getConfig.bind(ssoController));
 router.get('/ldap/config', ldapController.getConfig.bind(ldapController));
+router.get('/sso/:provider/authorize', authLimiter, ssoController.authorize.bind(ssoController));
+router.get('/sso/:provider/callback', authLimiter, ssoController.callback.bind(ssoController));
+router.post('/ldap/login', authLimiter, ldapController.login.bind(ldapController));
 
 // Protected routes
 router.use(authenticate);
@@ -40,19 +45,10 @@ router.post('/passkey/register-verify', passkeyController.verifyRegistration.bin
 router.get('/passkey/list', passkeyController.listPasskeys.bind(passkeyController));
 router.delete('/passkey/:id', passkeyController.deletePasskey.bind(passkeyController));
 
-// ── SSO Routes ──
-// SSO config (authenticated)
-router.post('/sso/config', ssoController.saveConfig.bind(ssoController));
-
-// SSO authorize & callback (public)
-router.get('/sso/:provider/authorize', authLimiter, ssoController.authorize.bind(ssoController));
-router.get('/sso/:provider/callback', authLimiter, ssoController.callback.bind(ssoController));
-
-// ── LDAP Routes ──
-router.get('/ldap/config', ldapController.getConfig.bind(ldapController));
-router.post('/ldap/config', ldapController.saveConfig.bind(ldapController));
-router.post('/ldap/test', ldapController.testConnection.bind(ldapController));
-router.post('/ldap/login', authLimiter, ldapController.login.bind(ldapController));
+// ── SSO & LDAP Admin Config Routes (require SETTINGS:UPDATE) ──
+router.post('/sso/config', rbac(RESOURCES.SETTINGS, ACTIONS.UPDATE), ssoController.saveConfig.bind(ssoController));
+router.post('/ldap/config', rbac(RESOURCES.SETTINGS, ACTIONS.UPDATE), ldapController.saveConfig.bind(ldapController));
+router.post('/ldap/test', rbac(RESOURCES.SETTINGS, ACTIONS.UPDATE), ldapController.testConnection.bind(ldapController));
 
 export default router;
 

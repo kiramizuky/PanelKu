@@ -179,8 +179,14 @@ class ClusterService {
   }
 
   getAgentInstallScript(token, masterUrl) {
-    const resolvedMasterUrl = masterUrl || ('http://' + (process.env.APP_HOST || '127.0.0.1') + ':23456');
-    const resolvedToken = token || '';
+    const defaultMasterUrl = 'http://' + (process.env.APP_HOST || '127.0.0.1') + ':23456';
+    const rawMasterUrl = typeof masterUrl === 'string' && /^https?:\/\/[a-zA-Z0-9._:-]+$/.test(masterUrl)
+      ? masterUrl
+      : defaultMasterUrl;
+    const resolvedMasterUrl = rawMasterUrl;
+    const resolvedToken = typeof token === 'string' && /^[a-zA-Z0-9_-]{0,128}$/.test(token)
+      ? token
+      : '';
 
     return `#!/usr/bin/env bash
 # ==============================================================================

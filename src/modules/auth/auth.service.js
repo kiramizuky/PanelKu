@@ -245,6 +245,11 @@ class AuthService {
       throw Object.assign(new Error('Invalid or expired refresh token'), { statusCode: 401 });
     }
 
+    if (session.expiresAt && new Date(session.expiresAt) < new Date()) {
+      await sessionRepository.deactivate(session._id);
+      throw Object.assign(new Error('Refresh token expired'), { statusCode: 401 });
+    }
+
     let payload;
     try {
       payload = jwt.verify(token, appConfig.jwt.refreshSecret, { algorithms: ['HS256'] });

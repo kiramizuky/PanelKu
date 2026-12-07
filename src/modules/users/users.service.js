@@ -89,8 +89,17 @@ class UsersService {
       : (data.status !== undefined ? (data.status === 'active') : true);
 
     // [PASSWORD EXPIRY] Start the expiry clock from creation time
+    // Whitelist allowed fields to prevent mass assignment (e.g. isSuperAdmin, apiKey)
     const user = await userRepository.create({
-      ...data,
+      username: data.username,
+      email: data.email,
+      password: data.password,
+      firstName: data.firstName,
+      lastName: data.lastName,
+      displayName: data.displayName,
+      avatar: data.avatar,
+      mustChangePassword: data.mustChangePassword,
+      isLdapUser: data.isLdapUser,
       isActive,
       role: role._id,
       passwordChangedAt: new Date().toISOString()
@@ -100,7 +109,13 @@ class UsersService {
   }
 
   async update(id, data) {
-    const { password, role: roleName, status, username, ...rest } = data;
+    const { password, role: roleName, status, username } = data;
+    // Whitelist mutable profile fields to prevent mass assignment (e.g. isSuperAdmin, apiKey, twoFactorEnabled)
+    const rest = {};
+    const ALLOWED_UPDATE_FIELDS = ['firstName', 'lastName', 'displayName', 'avatar', 'isActive', 'mustChangePassword'];
+    for (const field of ALLOWED_UPDATE_FIELDS) {
+      if (data[field] !== undefined) rest[field] = data[field];
+    }
     const db = getDb();
 
     const user = await userRepository.findById(id);
@@ -186,6 +201,7 @@ class UsersService {
     const updatedUser = await userRepository.updateById(id, rest);
     if (!updatedUser) throw Object.assign(new Error('User not found'), { statusCode: 404 });
 
+    await cache.del(`user:${id}`).catch(() => {});
     eventBus.publish(EVENTS.USER_UPDATED, { userId: id });
     return userRepository._populateRole(updatedUser);
   }
@@ -257,6 +273,8 @@ class UsersService {
       }
     }
 
+    await sessionRepository.deactivateAll(id).catch(() => {});
+    await cache.del(`user:${id}`).catch(() => {});
     await userRepository.deleteById(id);
     eventBus.publish(EVENTS.USER_DELETED, { userId: id });
   }
@@ -283,6 +301,7 @@ class UsersService {
     }
 
     const updatedUser = await userRepository.updateById(id, { isActive: newActive });
+    await cache.del(`user:${id}`).catch(() => {});
 
     // [SECURITY] If deactivating user, invalidate all their sessions
     if (!newActive && updatedUser) {

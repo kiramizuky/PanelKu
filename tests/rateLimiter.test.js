@@ -7,6 +7,8 @@ process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 
 import { describe, test, expect } from '@jest/globals';
+import jwt from 'jsonwebtoken';
+import appConfig from '../src/config/app.js';
 import {
   apiLimiter,
   authLimiter,
@@ -40,11 +42,18 @@ describe('RateLimiter Middleware', () => {
         };
         expect(skipFn(reqUser)).toBe(true);
 
+        const validToken = jwt.sign({ sub: 'admin-1' }, appConfig.jwt.secret, { algorithm: 'HS256' });
         const reqAuthHeader = {
-          headers: { authorization: 'Bearer some-token' },
+          headers: { authorization: `Bearer ${validToken}` },
           ip: '203.0.113.50',
         };
         expect(skipFn(reqAuthHeader)).toBe(true);
+
+        const reqForgedHeader = {
+          headers: { authorization: 'Bearer some-forged-token' },
+          ip: '203.0.113.50',
+        };
+        expect(skipFn(reqForgedHeader)).toBe(false);
       }
     });
 

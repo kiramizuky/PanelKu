@@ -12,6 +12,16 @@ import logger from '../../config/logger.js';
 
 class LDAPService {
   /**
+   * Escape special characters in an LDAP search filter value per RFC 4515.
+   * Prevents LDAP injection via username or other user-controlled inputs.
+   */
+  _escapeLdapFilter(value) {
+    return String(value).replace(/[\\*()\0]/g, (ch) => {
+      return '\\' + ch.charCodeAt(0).toString(16).padStart(2, '0');
+    });
+  }
+
+  /**
    * Get LDAP config from settings.
    */
   async getConfig() {
@@ -115,8 +125,9 @@ class LDAPService {
           return reject(new Error(`LDAP bind failed: ${bindErr.message}`));
         }
 
-        // Step 2: Search for user
-        const searchFilter = config.userFilter.replace(/{{username}}/g, username);
+        // Step 2: Search for user (escape username per RFC 4515 to prevent LDAP injection)
+        const safeUsername = this._escapeLdapFilter(username);
+        const searchFilter = config.userFilter.replace(/{{username}}/g, safeUsername);
         const searchOptions = {
           scope: 'sub',
           filter: searchFilter,

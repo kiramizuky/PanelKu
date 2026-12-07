@@ -2,13 +2,14 @@ import { Router } from 'express';
 import clusterController from './cluster.controller.js';
 import { authenticate } from '../../middleware/auth.js';
 import { rbac } from '../../middleware/rbac.js';
+import { authLimiter } from '../../middleware/rateLimiter.js';
 import { RESOURCES, ACTIONS } from '../../config/constants.js';
 
 const router = Router();
 
 // ── Public / Token-Authenticated Agent Pairing Endpoints ─────
-router.get('/install-script', clusterController.getInstallScript.bind(clusterController));
-router.post('/register-token', clusterController.registerNodeByToken.bind(clusterController));
+router.get('/install-script', authLimiter, clusterController.getInstallScript.bind(clusterController));
+router.post('/register-token', authLimiter, clusterController.registerNodeByToken.bind(clusterController));
 
 // ── Protected Cluster & Fleet Management Routes ──────────────
 router.use(authenticate);

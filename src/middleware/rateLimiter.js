@@ -1,4 +1,5 @@
 import rateLimit from 'express-rate-limit';
+import jwt from 'jsonwebtoken';
 import appConfig from '../config/app.js';
 
 /**
@@ -14,10 +15,18 @@ export const apiLimiter = rateLimit({
     // [HIGH-5 FIX] Never skip requests using programmatic API keys (enforce rate limiting)
     if (req.headers && req.headers['x-api-key']) return false;
 
-    // 1. Exempt all authenticated session requests (logged in panel users should never be rate limited)
-    // [MED-3 FIX] Only check Authorization header — cookies are not checked to prevent
-    // CSRF-based bypass of rate limiting via cookie injection.
-    if (req.user || req.headers?.authorization) return true;
+    // 1. Exempt authenticated session requests, but verify the Bearer JWT signature
+    // so an attacker cannot bypass rate limiting with a forged Authorization header.
+    if (req.user) return true;
+    const authHeader = req.headers?.authorization;
+    if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      try {
+        jwt.verify(authHeader.slice(7), appConfig.jwt.secret, { algorithms: ['HS256'] });
+        return true;
+      } catch {
+        return false;
+      }
+    }
 
     // 2. [LOW-3 FIX] Only skip loopback addresses — DO NOT skip private LAN networks
     // because an attacker on the same LAN (e.g., compromised IoT device) could bypass
